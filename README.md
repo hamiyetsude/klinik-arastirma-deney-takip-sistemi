@@ -1,28 +1,53 @@
-# Klinik-Arastirma-Deney-Takip-Sistemi
+# Klinik Araştırma ve Deney Takip Sistemi
 
-Üniversite projesi için Klinik Araştırma ve Deney Takip Sistemi. Bu proje; klinik araştırmaların, hasta gönüllü kayıtlarının, ilaç dozajlarının, güvenlik sınırlarının (doz aşımları) ve advers reaksiyonların (yan etkiler) veri tabanı ile düzenli bir şekilde takip edilebilmesini sağlayan bir yazılım sistemidir. Sistemin temel amacı; klinik deney süreçlerini tek bir merkezden, güvenilir ve ilişkisel bir veri tabanı altyapısıyla yönetmektir.
+Veritabanı Yönetimi dersi kapsamında geliştirilen **Klinik Araştırma ve Deney Takip Sistemi**, klinik deneylerin, gönüllü/hasta kayıtlarının, uygulanan ilaç dozlarının, güvenli doz sınırlarının (doz aşımları) ve yan etki/tepkilerin SQL Server üzerinde düzenli olarak takip edilmesini sağlar.
 
-### Temel Özellikler
-* Yürütülen klinik deneyleri, faz aşamalarını ve sorumlu hekimleri takip etme
-* Gönüllü/hasta kabul süreçlerini, boy-kilo ve alerji bilgilerini kayıt altına alma
-* Doz uygulama takvimi ve güvenli tavan dozu aşan durumları otomatik raporlama
-* Kritik yan etki bildirimleri ve tedaviyi durdurma süreçlerini izleme
-* SQL Server üzerinde dinamik veri ekleme, silme, güncelleme ve ilişkisel sorgulama işlemleri
+## Dosyalar (`sql/` klasörü)
 
----
+Dosyalar bağımlılık sırasına göre çalıştırılmalıdır:
 
-### Proje Dosyaları
-* **create_tables.sql:** Veritabanı tablolarının iskeletini, birincil anahtarlarını (PK) ve yabancı anahtar (FK) ilişkilerini oluşturan SQL kodları.
-* **insert_data.sql:** Tabloları dolduran 100'den fazla gerçekçi klinik örnek veri seti (Hastalar, hekimler, ilaçlar, deneyler, dozlar ve yan etkiler).
----
+| Dosya | İçerik |
+| :--- | :--- |
+| `sql/veritabani_ve_tablolar.sql` | `KlinikArastirmaDB` veritabanı, 8 tablo, `PK`, `FK`, `CHECK`, `UNIQUE`, `DEFAULT` kısıtları ve indeksler |
+| `sql/ornek_veriler.sql` | Tablolar için ilişkisel olarak tutarlı örnek ve test verileri |
+| `sql/sorgular.sql` | `JOIN`, `GROUP BY`, `HAVING` ve `CASE` içeren raporlama ve analiz sorguları |
+| `sql/viewlar.sql` | Özet ve güvenlik takip görünümleri (`vw_KlinikDeneyOzeti`, `vw_HastaGuvenlikTakibi`, `vw_KritikGuvenlikUyarilari`) |
+| `sql/fonksiyonlar_ve_procedureler.sql` | Skaler fonksiyonlar (`fn_HastaToplamAsimSayisi`, `fn_AsimMiktariHesapla`) ve stored procedure'ler (`sp_IlacDozKaydiEkle`, `sp_DeneyRaporuGetir`) |
+| `sql/triggerlar.sql` | Otomatik doz aşımı ve kritik yan etki tetikleyicileri (`trg_IlacDozlari_DozAsimiKontrol`, `trg_YanEtkiler_KritikDurumKontrol`) |
 
-### Veritabanı Tablo Yapısı (8 Ana Tablo)
+## Tablolar (8 Ana Tablo)
 
-1. **Hastalar:** Deneye dahil edilen gönüllülerin kimlik, yaş, kilo, cinsiyet, kan grubu ve alerji geçmişini tutar.
-2. **Doktorlar:** Araştırmayı ve klinik deney protokollerini yürüten sorumlu hekimlerin unvan ve uzmanlık bilgilerini tanımlar.
-3. **Ilaclar:** Deney aşamasındaki molekülleri, etken maddeleri, standart günlük dozajı ve maksimum güvenli doz tavan sınırını tutar.
-4. **KlinikDeneyler:** Hangi ilacın hangi fazda (Faz 1, Faz 2, Faz 3), hangi tarihlerde ve hangi hekim sorumluluğunda yürütüldüğünü kaydeder.
-5. **HastaDeneyKayitlari:** Gönüllü hastaların hangi klinik araştırmaya dahil edildiğini ve aktiflik durumunu eşleştiren ara tablodur.
-6. **IlacDozlari:** Hastalara uygulanan fiili doz miktarını (mg), uygulama zamanını ve dozu veren sağlık personelini tutar.
-7. **DozAsimlari:** Verilen dozun ilacın maksimum güvenli sınırını aşması durumunda tetiklenen aşım miktarını ve acil tıbbi müdahale notlarını takip eder.
-8. **YanEtkilerVeTepkiler:** Doz sonrası hastalarda gelişen semptomları, ciddiyet seviyesini (Hafif, Orta, Kritik) ve ilacın durdurulma kararını belgeler.
+1. **Hastalar:** Deneye dahil edilen hastaların ad, soyad, yaş, kilo, cinsiyet, kan grubu ve alerji bilgileri.
+2. **Doktorlar:** Deney protokollerini yürüten sorumlu hekimlerin unvan, uzmanlık ve iletişim bilgileri.
+3. **Ilaclar:** Klinik deneylerde kullanılan ilaçların etken madde, standart doz ve maksimum güvenli doz sınırları.
+4. **KlinikDeneyler:** Hangi ilacın hangi fazda, hangi tarihlerde ve hangi sorumlu hekimle yürütüldüğü.
+5. **HastaDeneyKayitlari:** Hastaların klinik deneylere katılım ve durum (`Aktif`, `Tamamlandi`, `Doz Durduruldu` vb.) kayıtları.
+6. **IlacDozlari:** Hastalara uygulanan fiili doz miktarları, uygulama zamanı ve uygulayan personel bilgileri.
+7. **DozAsimlari:** Maksimum güvenli doz aşıldığında oluşan aşım miktarı, müdahale durumu ve notları.
+8. **YanEtkilerVeTepkiler:** Uygulama sonrası gelişen yan etkiler, ciddiyet seviyesi ve doz durdurma kayıtları.
+
+## İlişkiler
+
+* `Ilaclar` (1) — (N) `KlinikDeneyler`
+* `Doktorlar` (1) — (N) `KlinikDeneyler`
+* `KlinikDeneyler` (1) — (N) `HastaDeneyKayitlari`
+* `Hastalar` (1) — (N) `HastaDeneyKayitlari`
+* `HastaDeneyKayitlari` (1) — (N) `IlacDozlari`
+* `IlacDozlari` (1) — (N) `DozAsimlari`
+* `IlacDozlari` (1) — (N) `YanEtkilerVeTepkiler`
+
+## View'lar
+
+* `vw_KlinikDeneyOzeti`: Klinik deneylerin ilaç, sorumlu hekim ve kayıtlı hasta sayısı özeti.
+* `vw_HastaGuvenlikTakibi`: Hasta bazında uygulanan toplam doz, doz aşımı sayısı ve yan etki sayısı takibi.
+* `vw_KritikGuvenlikUyarilari`: Doz aşımı ve yan etki kayıtlarını tek bir güvenlik uyarı akışında birleştirir.
+
+## Fonksiyonlar ve Stored Procedure'ler
+
+* **Fonksiyonlar:** `fn_HastaToplamAsimSayisi`, `fn_AsimMiktariHesapla`
+* **Stored Procedure'ler:** `sp_IlacDozKaydiEkle`, `sp_DeneyRaporuGetir`
+
+## Trigger'lar
+
+* `trg_IlacDozlari_DozAsimiKontrol`: Güvenli dozu aşan yeni doz kayıtlarında `DozAsimlari` tablosuna otomatik kayıt ekler.
+* `trg_YanEtkiler_KritikDurumKontrol`: `Kritik` şiddetteki yan etki kayıtlarında `DozDurdurulduMu` alanını işaretler ve ilgili deney kaydını `Doz Durduruldu` olarak günceller.
