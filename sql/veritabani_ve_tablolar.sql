@@ -102,3 +102,4 @@ CREATE TABLE YanEtkilerVeTepkiler (
     CONSTRAINT FK_YanEtki_Doz FOREIGN KEY (DozTakipID) REFERENCES IlacDozlari(DozTakipID)
 );
 GO
+Veritabani tablolari, ornek veriler, sorgular, view, SP ve triggerlar eklendi
