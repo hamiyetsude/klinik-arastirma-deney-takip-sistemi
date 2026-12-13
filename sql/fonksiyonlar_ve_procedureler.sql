@@ -1,12 +1,13 @@
 -- ============================================================================
--- Dosya: 05_fonksiyonlar_ve_procedureler.sql
--- Proje: Klinik Arastirma ve Deney Takip Sistemi
+-- Dosya: sql/fonksiyonlar_ve_procedureler.sql
+-- Proje: Klinik Araştırma ve Deney Takip Sistemi
+-- Açıklama: Skaler fonksiyonlar ve Stored Procedure'ler
 -- ============================================================================
 
 USE KlinikArastirmaDB;
 GO
 
--- 1. Skaler Fonksiyon: Hastanin toplam doz asimi sayisini dondurur
+-- 1. Skaler Fonksiyon: Hastanın toplam doz aşımı sayısını döndürür
 CREATE OR ALTER FUNCTION dbo.fn_HastaToplamAsimSayisi
 (
     @HastaID INT
@@ -26,7 +27,7 @@ BEGIN
 END;
 GO
 
--- 2. Skaler Fonksiyon: Belirli bir ilac icin guvenli doz asim miktarini hesaplar
+-- 2. Skaler Fonksiyon: Belirli bir ilaç için güvenli doz aşım miktarını hesaplar
 CREATE OR ALTER FUNCTION dbo.fn_AsimMiktariHesapla
 (
     @IlacID INT,
@@ -48,7 +49,7 @@ BEGIN
 END;
 GO
 
--- 3. Stored Procedure: Yeni ilac dozu ekler ve guvenli sinir asilirsa DozAsimlari tablosuna kaydeder
+-- 3. Stored Procedure: Yeni ilaç dozu ekler; trigger ile uyumlu şekilde DozAsimlari kaydını yönetir
 CREATE OR ALTER PROCEDURE dbo.sp_IlacDozKaydiEkle
     @KayitID INT,
     @VerilenDozMG DECIMAL(8,2),
@@ -73,7 +74,7 @@ BEGIN
 
     IF @IlacID IS NULL
     BEGIN
-        THROW 50001, N'Gecersiz HastaDeneyKayitID degeri.', 1;
+        THROW 50001, N'Geçersiz HastaDeneyKayitID değeri.', 1;
     END
 
     INSERT INTO dbo.IlacDozlari (KayitID, VerilenDozMG, VerilmeZamani, UygulayanPersonel)
@@ -84,14 +85,28 @@ BEGIN
 
     IF @AsimMiktari > 0
     BEGIN
-        INSERT INTO dbo.DozAsimlari (DozTakipID, AsimMiktariMG, TespitTarihi, MudahaleEdildiMi, MudahaleNotu)
-        VALUES (
-            @YeniDozTakipID,
-            @AsimMiktari,
-            SYSDATETIME(),
-            CASE WHEN @MudahaleNotu IS NULL THEN 0 ELSE 1 END,
-            COALESCE(@MudahaleNotu, N'Otomatik doz asimi uyarisi olusturuldu.')
-        );
+        -- trg_IlacDozlari_DozAsimiKontrol aktifse kaydı zaten oluşturmuştur; mükerrer satırı önle
+        IF EXISTS (SELECT 1 FROM dbo.DozAsimlari WHERE DozTakipID = @YeniDozTakipID)
+        BEGIN
+            IF @MudahaleNotu IS NOT NULL
+            BEGIN
+                UPDATE dbo.DozAsimlari
+                SET MudahaleEdildiMi = 1,
+                    MudahaleNotu = @MudahaleNotu
+                WHERE DozTakipID = @YeniDozTakipID;
+            END
+        END
+        ELSE
+        BEGIN
+            INSERT INTO dbo.DozAsimlari (DozTakipID, AsimMiktariMG, TespitTarihi, MudahaleEdildiMi, MudahaleNotu)
+            VALUES (
+                @YeniDozTakipID,
+                @AsimMiktari,
+                SYSDATETIME(),
+                CASE WHEN @MudahaleNotu IS NULL THEN 0 ELSE 1 END,
+                COALESCE(@MudahaleNotu, N'Otomatik doz aşımı uyarısı oluşturuldu.')
+            );
+        END
     END
 
     SELECT
@@ -101,7 +116,7 @@ BEGIN
 END;
 GO
 
--- 4. Stored Procedure: Deney bazinda ozet raporu getirir
+-- 4. Stored Procedure: Deney bazında özet raporu getirir
 CREATE OR ALTER PROCEDURE dbo.sp_DeneyRaporuGetir
     @DeneyID INT = NULL
 AS
