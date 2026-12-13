@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klinik Araştırma ve Deney Takip Sistemi | KlinikArastirmaDB</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">KA</div>
+        <div>
+          <div class="brand-title">KlinikArastirmaDB</div>
+          <div class="brand-sub">Deney &amp; Farmakovijilans</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <div class="nav-section-label">Klinik İzlem</div>
+        <button class="nav-item active" data-section="dashboard">
+          <span>📊 Genel Bakış</span>
+          <span class="nav-badge" id="badge-alerts">0</span>
+        </button>
+        <button class="nav-item" data-section="trials">
+          <span>🧪 Klinik Deneyler</span>
+          <span class="nav-badge" id="badge-trials">0</span>
+        </button>
+        <button class="nav-item" data-section="patients">
+          <span>🧑‍⚕️ Hastalar &amp; Kayıtlar</span>
+          <span class="nav-badge" id="badge-patients">0</span>
+        </button>
+        <button class="nav-item" data-section="drugs">
+          <span>💊 İlaçlar &amp; Doktorlar</span>
+          <span class="nav-badge" id="badge-drugs">0</span>
+        </button>
+
+        <div class="nav-section-label">Doz &amp; Güvenlik</div>
+        <button class="nav-item" data-section="safety">
+          <span>🛡️ Doz &amp; Güvenlik Takibi</span>
+          <span class="nav-badge" id="badge-overdoses">0</span>
+        </button>
+
+        <div class="nav-section-label">Veritabanı Araçları</div>
+        <button class="nav-item" data-section="console">
+          <span>💻 Canlı SQL Konsolu</span>
+        </button>
+        <button class="nav-item" data-section="schema">
+          <span>🗂️ ER Diyagramı &amp; Şema</span>
+          <span class="nav-badge">8</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div><strong>Veri Tabanı Yönetimi</strong> Projesi</div>
+        <div style="margin-top:4px;">
+          <a href="https://github.com/hamiyetsude/klinik-arastirma-deney-takip-sistemi" target="_blank" rel="noopener">
+            GitHub Deposu ↗
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menüyü Aç">☰</button>
+          <h1 class="page-heading" id="pageHeading">Genel Bakış</h1>
+        </div>
+        <div class="topbar-actions">
+          <span class="db-status-pill" id="dbStatusPill">
+            <span class="status-dot"></span>
+            <span>SQLite WASM • 8 Tablo • Trigger Aktif</span>
+          </span>
+          <button class="btn btn-secondary btn-sm" id="btnTriggerLogs">
+            ⚡ Trigger Günlüğü (<span id="triggerLogCount">0</span>)
+          </button>
+          <button class="btn btn-secondary btn-sm" id="btnExportSql">
+            ⬇ .sql Dışa Aktar
+          </button>
+          <button class="btn btn-warning-soft btn-sm" id="btnResetDb">
+            ↺ Sıfırla
+          </button>
+        </div>
+      </header>
+
+      <main class="page-content" id="pageContent">
+        <div class="card">
+          <div class="card-body empty-state">
+            SQLite WASM veritabanı motoru başlatılıyor...
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Generic Modal -->
+  <div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true">
+    <div class="modal-card" id="modalCard">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modalTitle">Başlık</h3>
+        <button class="modal-close" id="modalCloseBtn" aria-label="Kapat">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="vendor/sql-wasm.js"></script>
+  <script src="sql-schema.js"></script>
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
