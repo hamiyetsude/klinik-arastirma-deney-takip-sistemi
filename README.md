@@ -1,53 +1,137 @@
-# Klinik Araştırma ve Deney Takip Sistemi
+# Klinik Araştırma ve Deney Takip Sistemi (`KlinikArastirmaDB`)
 
-Veritabanı Yönetimi dersi kapsamında geliştirilen **Klinik Araştırma ve Deney Takip Sistemi**, klinik deneylerin, gönüllü/hasta kayıtlarının, uygulanan ilaç dozlarının, güvenli doz sınırlarının (doz aşımları) ve yan etki/tepkilerin SQL Server üzerinde düzenli olarak takip edilmesini sağlar.
+Veritabanı Yönetimi dersi kapsamında geliştirilen **Klinik Araştırma ve Deney Takip Sistemi**; klinik deney protokollerini, gönüllü/hasta kayıtlarını, uygulanan ilaç dozlarını, güvenli doz aşımı denetimlerini ve yan etki/farmakovijilans tepkilerini yöneten tam kapsamlı bir **SQL Server veritabanı projesi** ve **tarayıcı içi gerçek SQLite WASM web uygulamasıdır**.
 
-## Dosyalar (`sql/` klasörü)
+🌐 **Canlı Web Uygulaması (GitHub Pages):**  
+👉 **[https://hamiyetsude.github.io/klinik-arastirma-deney-takip-sistemi/](https://hamiyetsude.github.io/klinik-arastirma-deney-takip-sistemi/)**
 
-Dosyalar bağımlılık sırasına göre çalıştırılmalıdır:
+> Kurulum gerektirmez! Web uygulaması tarayıcı içinde gerçek bir **SQLite WebAssembly (`sql.js`)** motoru çalıştırır; tüm tablo kısıtları (`PK`, `FK`, `CHECK`, `UNIQUE`), `View` nesneleri, `Trigger` otomasyonları ve canlı SQL sorguları doğrudan çalışır.
 
-| Dosya | İçerik |
+---
+
+## Web Uygulaması Özellikleri (`docs/`)
+
+- **Genel Bakış (Dashboard):** 6 canlı KPI kartı, deney bazında hasta durum dağılımı (SVG yığılmış çubuk), yan etki ciddiyet dağılımı (halka grafik), ilaç güvenli eşik grafiği ve `vw_KritikGuvenlikUyarilari` canlı uyarı akışı.
+- **Klinik Deneyler:** Faz ve durum filtreleme, yeni deney oluşturma, deney durum güncelleme ve `sp_DeneyRaporuGetir` detaylı protokol raporu.
+- **Hastalar & Deney Kayıtları:** Alerji ve kan grubu takibi, `fn_HastaToplamAsimSayisi` rozeti, `vw_HastaGuvenlikTakibi` özet tablosu, hasta ekleme/düzenleme, FK korumalı silme ve deneye hasta kaydetme.
+- **İlaçlar & Sorumlu Doktorlar:** Standart vs maksimum güvenli doz görselleştirmesi, etkileşimli `fn_AsimMiktariHesapla` doz güvenlik hesaplayıcısı ve doktor yönetimi.
+- **Doz & Güvenlik Takibi (Canlı Trigger Demo):**
+  - `sp_IlacDozKaydiEkle`: Maksimum güvenli dozu aşan bir doz girildiğinde `trg_IlacDozlari_DozAsimiKontrol` tetiklenir ve `DozAsimlari` tablosuna otomatik kayıt ekler.
+  - `YanEtkilerVeTepkiler`: `Kritik` ciddiyette yan etki bildirildiğinde `trg_YanEtkiler_KritikDurumKontrol` tetiklenir, `DozDurdurulduMu = 1` yapar ve ilgili hastanın deney kaydını `Doz Durduruldu` durumuna çeker.
+- **Canlı SQL Konsolu:** `sql/sorgular.sql` ve `sql/viewlar.sql` sorgularını tek tıkla çalıştırma veya kendi `SELECT / JOIN / GROUP BY / HAVING` sorgularınızı deneme.
+- **Etkileşimli ER Diyagramı:** 8 tablonun tüm ilişkilerini ve sütun kısıtlarını inceleme, güncel veritabanını `.sql` olarak dışa aktarma ve tek tıkla başlangıç verilerine sıfırlama.
+
+---
+
+## Veritabanı Mimarisi (ER Diyagramı)
+
+```mermaid
+erDiagram
+    Ilaclar ||--o{ KlinikDeneyler : "kullanilir"
+    Doktorlar ||--o{ KlinikDeneyler : "yonetir"
+    KlinikDeneyler ||--o{ HastaDeneyKayitlari : "icerir"
+    Hastalar ||--o{ HastaDeneyKayitlari : "katilir"
+    HastaDeneyKayitlari ||--o{ IlacDozlari : "uygulanir"
+    IlacDozlari ||--o| DozAsimlari : "tetikler"
+    IlacDozlari ||--o{ YanEtkilerVeTepkiler : "olusturur"
+
+    Hastalar {
+        int HastaID PK
+        nvarchar Ad
+        nvarchar Soyad
+        int Yas
+        decimal Kilo
+        nvarchar Cinsiyet
+        nvarchar KanGrubu
+        nvarchar Alerjiler
+    }
+    Doktorlar {
+        int DoktorID PK
+        nvarchar Ad
+        nvarchar Soyad
+        nvarchar Unvan
+        nvarchar UzmanlikAlani
+        varchar Telefon UK
+    }
+    Ilaclar {
+        int IlacID PK
+        nvarchar IlacAdi UK
+        nvarchar EtkenMadde
+        decimal StandartDozMG
+        decimal MaksimumGuvenliDozMG
+    }
+    KlinikDeneyler {
+        int DeneyID PK
+        int IlacID FK
+        int SorumluDoktorID FK
+        nvarchar DeneyAdi
+        nvarchar Faz
+        date BaslangicTarihi
+        nvarchar Durum
+    }
+    HastaDeneyKayitlari {
+        int KayitID PK
+        int DeneyID FK
+        int HastaID FK
+        date BaslangicTarihi
+        nvarchar Durum
+    }
+    IlacDozlari {
+        int DozTakipID PK
+        int KayitID FK
+        decimal VerilenDozMG
+        datetime VerilmeZamani
+        nvarchar UygulayanPersonel
+    }
+    DozAsimlari {
+        int AsimID PK
+        int DozTakipID FK
+        decimal AsimMiktariMG
+        datetime TespitTarihi
+        bit MudahaleEdildiMi
+        nvarchar MudahaleNotu
+    }
+    YanEtkilerVeTepkiler {
+        int YanEtkiID PK
+        int DozTakipID FK
+        nvarchar Belirti
+        nvarchar CiddiyetSeviyesi
+        bit DozDurdurulduMu
+        datetime RaporTarihi
+    }
+```
+
+---
+
+## Klasör Yapısı
+
+| Klasör / Dosya | Açıklama |
 | :--- | :--- |
-| `sql/veritabani_ve_tablolar.sql` | `KlinikArastirmaDB` veritabanı, 8 tablo, `PK`, `FK`, `CHECK`, `UNIQUE`, `DEFAULT` kısıtları ve indeksler |
-| `sql/ornek_veriler.sql` | Tablolar için ilişkisel olarak tutarlı örnek ve test verileri |
-| `sql/sorgular.sql` | `JOIN`, `GROUP BY`, `HAVING` ve `CASE` içeren raporlama ve analiz sorguları |
-| `sql/viewlar.sql` | Özet ve güvenlik takip görünümleri (`vw_KlinikDeneyOzeti`, `vw_HastaGuvenlikTakibi`, `vw_KritikGuvenlikUyarilari`) |
-| `sql/fonksiyonlar_ve_procedureler.sql` | Skaler fonksiyonlar (`fn_HastaToplamAsimSayisi`, `fn_AsimMiktariHesapla`) ve stored procedure'ler (`sp_IlacDozKaydiEkle`, `sp_DeneyRaporuGetir`) |
-| `sql/triggerlar.sql` | Otomatik doz aşımı ve kritik yan etki tetikleyicileri (`trg_IlacDozlari_DozAsimiKontrol`, `trg_YanEtkiler_KritikDurumKontrol`) |
+| `sql/veritabani_ve_tablolar.sql` | `KlinikArastirmaDB` veritabanı, 8 tablo, `PK`, `FK`, `CHECK`, `UNIQUE`, `DEFAULT` kısıtları ve performans indeksleri |
+| `sql/ornek_veriler.sql` | 30 hasta, 10 doktor, 10 ilaç, 10 deney, 35 deney kaydı, 40 doz, 12 doz aşımı ve 18 yan etki örnek verisi |
+| `sql/sorgular.sql` | `JOIN`, `GROUP BY`, `HAVING` ve `CASE` içeren 7 analiz/raporlama sorgusu |
+| `sql/viewlar.sql` | `vw_KlinikDeneyOzeti`, `vw_HastaGuvenlikTakibi`, `vw_KritikGuvenlikUyarilari` |
+| `sql/fonksiyonlar_ve_procedureler.sql` | `fn_HastaToplamAsimSayisi`, `fn_AsimMiktariHesapla`, `sp_IlacDozKaydiEkle`, `sp_DeneyRaporuGetir` |
+| `sql/triggerlar.sql` | `trg_IlacDozlari_DozAsimiKontrol`, `trg_YanEtkiler_KritikDurumKontrol` |
+| `docs/` | GitHub Pages uyumlu responsive web uygulaması (`sql.js` SQLite WASM motoru dahil) |
+| `backend/` | Sıfır dış bağımlılıklı Python API & web sunucusu (`server.py`, `schema_sqlite.sql`) |
+| `.github/workflows/pages.yml` | `main` dalına her push sonrası `docs/` klasörünü otomatik GitHub Pages'e dağıtan CI iş akışı |
 
-## Tablolar (8 Ana Tablo)
+---
 
-1. **Hastalar:** Deneye dahil edilen hastaların ad, soyad, yaş, kilo, cinsiyet, kan grubu ve alerji bilgileri.
-2. **Doktorlar:** Deney protokollerini yürüten sorumlu hekimlerin unvan, uzmanlık ve iletişim bilgileri.
-3. **Ilaclar:** Klinik deneylerde kullanılan ilaçların etken madde, standart doz ve maksimum güvenli doz sınırları.
-4. **KlinikDeneyler:** Hangi ilacın hangi fazda, hangi tarihlerde ve hangi sorumlu hekimle yürütüldüğü.
-5. **HastaDeneyKayitlari:** Hastaların klinik deneylere katılım ve durum (`Aktif`, `Tamamlandi`, `Doz Durduruldu` vb.) kayıtları.
-6. **IlacDozlari:** Hastalara uygulanan fiili doz miktarları, uygulama zamanı ve uygulayan personel bilgileri.
-7. **DozAsimlari:** Maksimum güvenli doz aşıldığında oluşan aşım miktarı, müdahale durumu ve notları.
-8. **YanEtkilerVeTepkiler:** Uygulama sonrası gelişen yan etkiler, ciddiyet seviyesi ve doz durdurma kayıtları.
+## Kurulum ve Çalıştırma
 
-## İlişkiler
+### 1. SQL Server Üzerinde Çalıştırma (SSMS / `sqlcmd`)
+Dosyaları bağımlılık sırasına göre çalıştırın:
+1. `sql/veritabani_ve_tablolar.sql`
+2. `sql/ornek_veriler.sql`
+3. `sql/viewlar.sql`
+4. `sql/fonksiyonlar_ve_procedureler.sql`
+5. `sql/triggerlar.sql`
+6. `sql/sorgular.sql` (raporları test etmek için)
 
-* `Ilaclar` (1) — (N) `KlinikDeneyler`
-* `Doktorlar` (1) — (N) `KlinikDeneyler`
-* `KlinikDeneyler` (1) — (N) `HastaDeneyKayitlari`
-* `Hastalar` (1) — (N) `HastaDeneyKayitlari`
-* `HastaDeneyKayitlari` (1) — (N) `IlacDozlari`
-* `IlacDozlari` (1) — (N) `DozAsimlari`
-* `IlacDozlari` (1) — (N) `YanEtkilerVeTepkiler`
-
-## View'lar
-
-* `vw_KlinikDeneyOzeti`: Klinik deneylerin ilaç, sorumlu hekim ve kayıtlı hasta sayısı özeti.
-* `vw_HastaGuvenlikTakibi`: Hasta bazında uygulanan toplam doz, doz aşımı sayısı ve yan etki sayısı takibi.
-* `vw_KritikGuvenlikUyarilari`: Doz aşımı ve yan etki kayıtlarını tek bir güvenlik uyarı akışında birleştirir.
-
-## Fonksiyonlar ve Stored Procedure'ler
-
-* **Fonksiyonlar:** `fn_HastaToplamAsimSayisi`, `fn_AsimMiktariHesapla`
-* **Stored Procedure'ler:** `sp_IlacDozKaydiEkle`, `sp_DeneyRaporuGetir`
-
-## Trigger'lar
-
-* `trg_IlacDozlari_DozAsimiKontrol`: Güvenli dozu aşan yeni doz kayıtlarında `DozAsimlari` tablosuna otomatik kayıt ekler.
-* `trg_YanEtkiler_KritikDurumKontrol`: `Kritik` şiddetteki yan etki kayıtlarında `DozDurdurulduMu` alanını işaretler ve ilgili deney kaydını `Doz Durduruldu` olarak günceller.
+### 2. Yerel Python Sunucusu ile Çalıştırma
+```bash
+python backend/server.py --port 8000
+```
+Tarayıcıdan `http://127.0.0.1:8000` adresini açın. (Opsiyonel olarak `--mssql --mssql-conn "..."` parametresiyle doğrudan SQL Server'a da bağlanabilir.)
