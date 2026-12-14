@@ -809,21 +809,21 @@
     openModal(
       existing ? `Hasta Düzenle (#${hastaId})` : 'Yeni Hasta Ekle',
       `<form class="form-grid">
-        <div class="form-field"><label>Ad *</label><input class="input" id="pAd" value="${esc(existing?.Ad || '')}" required /></div>
-        <div class="form-field"><label>Soyad *</label><input class="input" id="pSoyad" value="${esc(existing?.Soyad || '')}" required /></div>
-        <div class="form-field"><label>Yaş (1-120) *</label><input type="number" class="input" id="pYas" min="1" max="120" value="${existing?.Yas || 40}" required /></div>
-        <div class="form-field"><label>Kilo (kg) *</label><input type="number" step="0.1" class="input" id="pKilo" min="1" value="${existing?.Kilo || 70}" required /></div>
+        <div class="form-field"><label>Ad *</label><input class="input" id="pAd" value="${esc(existing ? existing.Ad : '')}" required /></div>
+        <div class="form-field"><label>Soyad *</label><input class="input" id="pSoyad" value="${esc(existing ? existing.Soyad : '')}" required /></div>
+        <div class="form-field"><label>Yaş (1-120) *</label><input type="number" class="input" id="pYas" min="1" max="120" value="${existing ? existing.Yas : 40}" required /></div>
+        <div class="form-field"><label>Kilo (kg) *</label><input type="number" step="0.1" class="input" id="pKilo" min="1" value="${existing ? existing.Kilo : 70}" required /></div>
         <div class="form-field"><label>Cinsiyet *</label>
           <select class="select" id="pCins">
-            ${['E', 'K', 'Diğer'].map((c) => `<option value="${c}" ${existing?.Cinsiyet === c ? 'selected' : ''}>${c}</option>`).join('')}
+            ${['E', 'K', 'Diğer'].map((c) => `<option value="${c}" ${existing && existing.Cinsiyet === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select>
         </div>
         <div class="form-field"><label>Kan Grubu</label>
           <select class="select" id="pKan">
-            ${['A Rh+', 'A Rh-', 'B Rh+', 'B Rh-', 'AB Rh+', 'AB Rh-', '0 Rh+', '0 Rh-'].map((k) => `<option value="${k}" ${existing?.KanGrubu === k ? 'selected' : ''}>${k}</option>`).join('')}
+            ${['A Rh+', 'A Rh-', 'B Rh+', 'B Rh-', 'AB Rh+', 'AB Rh-', '0 Rh+', '0 Rh-'].map((k) => `<option value="${k}" ${existing && existing.KanGrubu === k ? 'selected' : ''}>${k}</option>`).join('')}
           </select>
         </div>
-        <div class="form-field full"><label>Alerjiler</label><input class="input" id="pAlerji" value="${esc(existing?.Alerjiler || 'Yok')}" /></div>
+        <div class="form-field full"><label>Alerjiler</label><input class="input" id="pAlerji" value="${esc(existing ? existing.Alerjiler : 'Yok')}" /></div>
       </form>`,
       `<button class="btn btn-secondary" id="mCancel">İptal</button>
        <button class="btn btn-primary" id="mSave">${existing ? 'Güncelle' : 'Hasta Kaydet'}</button>`
@@ -1738,11 +1738,17 @@
 
     try {
       await KlinikDB.init();
+      const info = KlinikDB.getEngineInfo();
+      const pill = document.getElementById('dbStatusPill');
+      if (pill) {
+        const storageLabel = info.storageAvailable ? 'Kalıcı Depolama' : 'Geçici Oturum';
+        pill.innerHTML = `<span class="status-dot"></span><span>${esc(info.engineMode)} • 8 Tablo • ${storageLabel}</span>`;
+      }
       renderActiveSection();
     } catch (err) {
       document.getElementById('pageContent').innerHTML = `
         <div class="alert-box alert-danger">
-          <div><strong>Veritabanı Başlatma Hatası:</strong> ${esc(err.message)}</div>
+          <div><strong>Veritabanı Başlatma Hatası:</strong> ${esc(err && err.message ? err.message : String(err))}</div>
         </div>
       `;
     }

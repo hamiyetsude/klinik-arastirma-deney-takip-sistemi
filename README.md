@@ -5,7 +5,7 @@ Veritabanı Yönetimi dersi kapsamında geliştirilen **Klinik Araştırma ve De
 🌐 **Canlı Web Uygulaması (GitHub Pages):**  
 👉 **[https://hamiyetsude.github.io/klinik-arastirma-deney-takip-sistemi/](https://hamiyetsude.github.io/klinik-arastirma-deney-takip-sistemi/)**
 
-> Kurulum gerektirmez! Web uygulaması tarayıcı içinde gerçek bir **SQLite WebAssembly (`sql.js`)** motoru çalıştırır; tüm tablo kısıtları (`PK`, `FK`, `CHECK`, `UNIQUE`), `View` nesneleri, `Trigger` otomasyonları ve canlı SQL sorguları doğrudan çalışır.
+> Kurulum gerektirmez! Web uygulaması tarayıcı içinde gerçek bir **SQLite WebAssembly (`sql.js`)** motoru ve WebAssembly kapalı/kısıtlı cihazlar için otomatik **Saf JavaScript SQLite (`sql-asm.js`) yedek motoru** çalıştırır; masaüstü, mobil, gizli sekme ve uygulama içi tarayıcılarda doğrudan açılır. Tüm tablo kısıtları (`PK`, `FK`, `CHECK`, `UNIQUE`), `View` nesneleri, `Trigger` otomasyonları ve canlı SQL sorguları sorunsuz çalışır.
 
 ---
 

@@ -4,7 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Klinik Araştırma ve Deney Takip Sistemi | KlinikArastirmaDB</title>
-  <link rel="stylesheet" href="styles.css" />
+  <meta name="description" content="Klinik deney protokolleri, hasta kayıtları, güvenli doz sınırları, otomatik doz aşımı ve yan etki takibi için SQLite tabanlı web uygulaması." />
+  <meta property="og:title" content="Klinik Araştırma ve Deney Takip Sistemi | KlinikArastirmaDB" />
+  <meta property="og:description" content="8 ilişkisel tablo, 3 view, trigger otomasyonları ve canlı SQL konsolu içeren klinik araştırma yönetim sistemi." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://hamiyetsude.github.io/klinik-arastirma-deney-takip-sistemi/" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800' font-size='28'%3EKA%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -75,7 +81,7 @@
         <div class="topbar-actions">
           <span class="db-status-pill" id="dbStatusPill">
             <span class="status-dot"></span>
-            <span>SQLite WASM • 8 Tablo • Trigger Aktif</span>
+            <span>SQLite • 8 Tablo • Trigger Aktif</span>
           </span>
           <button class="btn btn-secondary btn-sm" id="btnTriggerLogs">
             ⚡ Trigger Günlüğü (<span id="triggerLogCount">0</span>)
@@ -92,7 +98,7 @@
       <main class="page-content" id="pageContent">
         <div class="card">
           <div class="card-body empty-state">
-            SQLite WASM veritabanı motoru başlatılıyor...
+            Veritabanı motoru başlatılıyor...
           </div>
         </div>
       </main>
@@ -114,9 +120,29 @@
   <!-- Toasts -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="vendor/sql-wasm.js"></script>
-  <script src="sql-schema.js"></script>
-  <script src="db.js"></script>
-  <script src="app.js"></script>
+  <script>
+    (function () {
+      function showFatalFallback(msg) {
+        var el = document.getElementById('pageContent');
+        if (el && el.textContent.indexOf('başlatılıyor') !== -1) {
+          el.innerHTML =
+            '<div class="alert-box alert-danger"><div><strong>Uygulama Yüklenemedi:</strong> ' +
+            String(msg || 'Bilinmeyen hata') +
+            '<br><button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="window.location.reload()">Sayfayı Yenile</button></div></div>';
+        }
+      }
+      window.addEventListener('error', function (e) {
+        if (e && e.message) showFatalFallback(e.message);
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        var reason = e && e.reason ? (e.reason.message || e.reason) : 'Beklenmeyen ağ/motor hatası';
+        showFatalFallback(reason);
+      });
+    })();
+  </script>
+  <script src="./vendor/sql-wasm.js"></script>
+  <script src="./sql-schema.js"></script>
+  <script src="./db.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

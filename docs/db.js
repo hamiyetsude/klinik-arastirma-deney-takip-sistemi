@@ -1,5 +1,6 @@
 // ============================================================================
-// Klinik Araştırma ve Deney Takip Sistemi - Tarayıcı SQLite WASM Veritabanı Motoru
+// Klinik Araştırma ve Deney Takip Sistemi - Tarayıcı SQLite Motoru
+// WASM birincil + Saf JS (sql-asm.js) yedek motor + Korumalı localStorage
 // ============================================================================
 
 window.KlinikDB = (() => {
@@ -9,6 +10,48 @@ window.KlinikDB = (() => {
   let SQL = null;
   let db = null;
   let triggerLogs = [];
+  let engineMode = 'SQLite WASM';
+  let storageAvailable = false;
+
+  function detectStorageAvailability() {
+    try {
+      const testKey = '__klinik_test__';
+      window.localStorage.setItem(testKey, '1');
+      window.localStorage.removeItem(testKey);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function safeStorageGet(key) {
+    if (!storageAvailable) return null;
+    try {
+      return window.localStorage.getItem(key);
+    } catch (err) {
+      storageAvailable = false;
+      return null;
+    }
+  }
+
+  function safeStorageSet(key, value) {
+    if (!storageAvailable) return false;
+    try {
+      window.localStorage.setItem(key, value);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function safeStorageRemove(key) {
+    if (!storageAvailable) return;
+    try {
+      window.localStorage.removeItem(key);
+    } catch (err) {
+      // Kısıtlı ortamlarda sessizce geç
+    }
+  }
 
   function bytesToBase64(bytes) {
     let binary = '';
@@ -30,9 +73,9 @@ window.KlinikDB = (() => {
 
   function loadLogs() {
     try {
-      const raw = localStorage.getItem(LOG_KEY);
+      const raw = safeStorageGet(LOG_KEY);
       triggerLogs = raw ? JSON.parse(raw) : [];
-    } catch {
+    } catch (err) {
       triggerLogs = [];
     }
   }
@@ -48,9 +91,9 @@ window.KlinikDB = (() => {
     triggerLogs.unshift(entry);
     if (triggerLogs.length > 50) triggerLogs = triggerLogs.slice(0, 50);
     try {
-      localStorage.setItem(LOG_KEY, JSON.stringify(triggerLogs));
-    } catch {
-      // localStorage doluysa sessizce devam et
+      safeStorageSet(LOG_KEY, JSON.stringify(triggerLogs));
+    } catch (err) {
+      // Depolama dolu veya kısıtlıysa sessizce devam et
     }
     return entry;
   }
@@ -59,7 +102,7 @@ window.KlinikDB = (() => {
     if (!db) return;
     try {
       const data = db.export();
-      localStorage.setItem(STORAGE_KEY, bytesToBase64(data));
+      safeStorageSet(STORAGE_KEY, bytesToBase64(data));
     } catch (err) {
       console.warn('localStorage kaydı başarısız:', err);
     }
@@ -74,28 +117,63 @@ window.KlinikDB = (() => {
     return fresh;
   }
 
-  async function init() {
-    if (typeof window.initSqlJs !== 'function') {
-      throw new Error('sql.js yüklenemedi (vendor/sql-wasm.js bulunamadı).');
-    }
-    SQL = await window.initSqlJs({
-      locateFile: (file) => `vendor/${file}`
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('Betik yüklenemedi: ' + src));
+      document.head.appendChild(script);
     });
+  }
+
+  async function initSqlEngine() {
+    const canTryWasm = typeof WebAssembly === 'object' && typeof window.initSqlJs === 'function';
+    if (canTryWasm) {
+      try {
+        const wasmUrl = new URL('./vendor/sql-wasm.wasm', window.location.href).href;
+        const resp = await fetch(wasmUrl);
+        if (!resp.ok) {
+          throw new Error('WASM HTTP ' + resp.status);
+        }
+        const wasmBinary = await resp.arrayBuffer();
+        SQL = await window.initSqlJs({ wasmBinary });
+        engineMode = 'SQLite WASM';
+        return;
+      } catch (wasmErr) {
+        console.warn('WASM başlatılamadı, saf JS yedek motora geçiliyor:', wasmErr);
+      }
+    }
+
+    // Yedek saf JavaScript SQLite motoru (WASM kapalı/engelli cihazlar için)
+    window.initSqlJs = undefined;
+    const asmUrl = new URL('./vendor/sql-asm.js', window.location.href).href;
+    await loadScript(asmUrl);
+    if (typeof window.initSqlJs !== 'function') {
+      throw new Error('Ne SQLite WASM ne de SQLite JS yedek motoru başlatılabildi.');
+    }
+    SQL = await window.initSqlJs({});
+    engineMode = 'SQLite JS Yedek Motor';
+  }
+
+  async function init() {
+    storageAvailable = detectStorageAvailability();
+    await initSqlEngine();
     loadLogs();
 
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = safeStorageGet(STORAGE_KEY);
     if (saved) {
       try {
         db = new SQL.Database(base64ToBytes(saved));
         db.run('PRAGMA foreign_keys = ON;');
-        // Şema doğrulaması
         const check = query("SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type='table' AND name='Hastalar'");
         if (!check.rows.length || Number(check.rows[0].cnt) === 0) {
           throw new Error('Bozuk yerel veritabanı');
         }
-        return { restored: true };
-      } catch {
-        localStorage.removeItem(STORAGE_KEY);
+        return { restored: true, engineMode, storageAvailable };
+      } catch (err) {
+        safeStorageRemove(STORAGE_KEY);
       }
     }
 
@@ -103,18 +181,18 @@ window.KlinikDB = (() => {
     persist();
     addTriggerLog(
       'Sistem Başlatıldı',
-      'KlinikArastirmaDB SQLite WASM motoru 8 tablo, 3 view ve 2 trigger ile kuruldu.',
+      `KlinikArastirmaDB (${engineMode}) 8 tablo, 3 view ve 2 trigger ile kuruldu.`,
       '30 Hasta, 10 Doktor, 10 İlaç, 10 Deney, 35 Kayıt, 40 Doz, 12 Aşım, 18 Yan Etki yüklendi.'
     );
-    return { restored: false };
+    return { restored: false, engineMode, storageAvailable };
   }
 
   function resetDatabase() {
     if (db) {
       db.close();
     }
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(LOG_KEY);
+    safeStorageRemove(STORAGE_KEY);
+    safeStorageRemove(LOG_KEY);
     triggerLogs = [];
     db = createFreshDatabase();
     persist();
@@ -177,7 +255,6 @@ window.KlinikDB = (() => {
     const elapsedMs = (performance.now() - start).toFixed(2);
     const changes = db.getRowsModified();
 
-    // Yazma işlemi yapıldıysa localStorage'ı güncelle
     if (/^\s*(INSERT|UPDATE|DELETE|CREATE|DROP|ALTER|REPLACE)\b/i.test(trimmed)) {
       persist();
     }
@@ -274,7 +351,6 @@ window.KlinikDB = (() => {
     const newDozTakipId = insertRes.lastId;
     const { asimMiktari, maxDoz } = fn_AsimMiktariHesapla(row.IlacID, dozVal);
 
-    // trg_IlacDozlari_DozAsimiKontrol trigger'ının ürettiği kaydı kontrol et
     const autoOverdose = query('SELECT * FROM DozAsimlari WHERE DozTakipID = ?', [newDozTakipId]);
     let triggerFired = false;
 
@@ -296,7 +372,7 @@ window.KlinikDB = (() => {
     return {
       eklenenDozTakipId: newDozTakipId,
       hesaplananAsimMg: asimMiktari,
-      maksimumGuvenliDozMg: maxDoz,
+      maksimumGuvenliDozMG: maxDoz,
       triggerFired,
       hastaAdSoyad: row.HastaAdSoyad,
       ilacAdi: row.IlacAdi
@@ -450,6 +526,7 @@ window.KlinikDB = (() => {
     sp_DeneyRaporuGetir,
     addSideEffect,
     exportSQLSnapshot,
-    getTriggerLogs: () => [...triggerLogs]
+    getTriggerLogs: () => [...triggerLogs],
+    getEngineInfo: () => ({ engineMode, storageAvailable })
   };
 })();
